@@ -4,7 +4,9 @@
     "builds": [
         {
             "name": "bread-s3-rgb-battery",
-            "sdkconfig_append": []
+            "sdkconfig_append": [
+                "CONFIG_OTA_URL=\"http://10.0.0.6:8003/xiaozhi/ota/\""
+            ]
         }
     ]
 }

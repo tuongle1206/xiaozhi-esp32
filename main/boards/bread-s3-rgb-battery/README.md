@@ -70,3 +70,10 @@ Wake word: **"Jarvis"**. Phải truyền `--wake-word` mỗi lần build; nếu 
 tự chọn "Hi ESP". Đặt trong `config.json` không có tác dụng vì tham số dòng lệnh ghi đè.
 
 Ngắt pin (công tắc) khi cắm USB để nạp code.
+
+## Server
+
+Board trỏ tới server tự host `xiaozhi-esp32-server` qua `CONFIG_OTA_URL` trong `config.json`:
+
+- OTA: `http://10.0.0.6:8003/xiaozhi/ota/`
+- WebSocket (server trả về qua OTA): `ws://10.0.0.6:8100/xiaozhi/v1/`
