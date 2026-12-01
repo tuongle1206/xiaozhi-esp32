@@ -1,0 +1,10 @@
+{
+    "type": "bread-s3-rgb-battery",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "bread-s3-rgb-battery",
+            "sdkconfig_append": []
+        }
+    ]
+}
