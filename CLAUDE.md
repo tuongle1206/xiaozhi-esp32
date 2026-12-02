@@ -27,11 +27,11 @@ và `main/CMakeLists.txt`.
 
 ## Build
 
-Wake word dùng "Jarvis" (`wn9_jarvis_tts`); luôn truyền `--wake-word`, nếu không script tự chọn "Hi ESP".
+Wake word dùng "Hi Lily" (`wn9_hilili_tts`); luôn truyền `--wake-word`, nếu không script tự chọn "Hi ESP".
 
 Cần ESP-IDF v6.0.1+ (khuyên `release/v6.1`).
 
 ```bash
-python scripts/build.py bread-s3-rgb-battery --language vi-VN --wake-word wn9_jarvis_tts
+python scripts/build.py bread-s3-rgb-battery --language vi-VN --wake-word wn9_hilili_tts
 idf.py -p COMx flash monitor
 ```

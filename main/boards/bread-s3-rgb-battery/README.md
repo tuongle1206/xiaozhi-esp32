@@ -55,7 +55,7 @@ Cần ESP-IDF v6.0.1 trở lên (khuyên dùng nhánh `release/v6.1`).
 idf.py set-target esp32s3
 idf.py menuconfig    # Xiaozhi Assistant -> Board Type -> Bread S3 RGB Battery
                      # Wake Word Implementation Type -> Wakenet model with AFE
-                     # ESP Speech Recognition -> Load Multiple Wake Words -> Jarvis
+                     # ESP Speech Recognition -> Load Multiple Wake Words -> Hi Lily
 idf.py build
 idf.py -p COMx flash monitor
 ```
@@ -63,10 +63,10 @@ idf.py -p COMx flash monitor
 Hoặc dùng script của dự án:
 
 ```bash
-python scripts/build.py bread-s3-rgb-battery --language vi-VN --wake-word wn9_jarvis_tts
+python scripts/build.py bread-s3-rgb-battery --language vi-VN --wake-word wn9_hilili_tts
 ```
 
-Wake word: **"Jarvis"**. Phải truyền `--wake-word` mỗi lần build; nếu bỏ qua, script
+Wake word: **"Hi Lily"**. Phải truyền `--wake-word` mỗi lần build; nếu bỏ qua, script
 tự chọn "Hi ESP". Đặt trong `config.json` không có tác dụng vì tham số dòng lệnh ghi đè.
 
 Ngắt pin (công tắc) khi cắm USB để nạp code.
