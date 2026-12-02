@@ -4,7 +4,7 @@
 #include <driver/gpio.h>
 #include <esp_adc/adc_oneshot.h>
 
-// ESP32-S3 N16R8 + INMP441 + MAX98357A + 2 LED RGB 4 chân, chạy pin Li-ion 1S
+// ESP32-S3 N16R8 + INMP441 + MAX98357A + 7 LED WS2812B, chạy pin Li-ion 1S
 // Lưu ý: GPIO35/36/37 bị PSRAM octal chiếm, không dùng.
 
 #define AUDIO_INPUT_SAMPLE_RATE  16000
@@ -23,18 +23,17 @@
 // Nút BOOT có sẵn trên DevKit (không có nút rời)
 #define BOOT_BUTTON_GPIO        GPIO_NUM_0
 
-// LED RGB 4 chân. true = anode chung (chân chung nối 3V3), false = cathode chung (nối GND)
-#define RGB_LED_COMMON_ANODE    true
+// 7 bóng WS2812B nối tiếp: bóng 1–5 là vòng tròn (trạng thái AI), bóng 6–7 là đoạn nhỏ (pin + giọng nói)
+#define LED_STRIP_GPIO          GPIO_NUM_8
+#define LED_STRIP_COUNT         7
+#define LED_RING_COUNT          5
 
-// LED1: trạng thái AI
-#define STATUS_LED_R_GPIO       GPIO_NUM_8
-#define STATUS_LED_G_GPIO       GPIO_NUM_9
-#define STATUS_LED_B_GPIO       GPIO_NUM_10
+// Cắt nguồn dải LED: GPIO9 -> NPN -> MOSFET kênh P. Mức cao = có nguồn
+#define LED_POWER_GPIO          GPIO_NUM_9
+#define LED_POWER_ACTIVE_HIGH   true
 
-// LED2: báo pin + điều khiển bằng giọng nói
-#define AUX_LED_R_GPIO          GPIO_NUM_11
-#define AUX_LED_G_GPIO          GPIO_NUM_12
-#define AUX_LED_B_GPIO          GPIO_NUM_13
+#define LED_MAX_CURRENT_MA      150     // giới hạn dòng cả dải
+#define LED_IDLE_TIMEOUT_MS     30000   // chờ quá lâu thì tắt đèn
 
 // Đo pin: VBAT -> 100k -> GPIO1 -> 100k -> GND  (GPIO1 = ADC1 kênh 0)
 #define BATTERY_ADC_UNIT        ADC_UNIT_1

@@ -1,6 +1,6 @@
 # bread-s3-rgb-battery
 
-Board tùy chỉnh cho Xiaozhi AI: **ESP32-S3 N16R8 + INMP441 + MAX98357A + 2 LED RGB 4 chân**, chạy pin Li-ion 1S.
+Board tùy chỉnh cho Xiaozhi AI: **ESP32-S3 N16R8 + INMP441 + MAX98357A + 7 LED WS2812B**, chạy pin Li-ion 1S.
 
 ## Sơ đồ chân
 
@@ -13,39 +13,60 @@ Board tùy chỉnh cho Xiaozhi AI: **ESP32-S3 N16R8 + INMP441 + MAX98357A + 2 LE
 | | GND | GND |
 | | DIN / BCLK / LRC | GPIO38 / GPIO40 / GPIO42 |
 | | SD, GAIN | bỏ trống (9 dB) |
-| LED1 – trạng thái | R / G / B | GPIO8 / GPIO9 / GPIO10 |
-| LED2 – pin + giọng nói | R / G / B | GPIO11 / GPIO12 / GPIO13 |
+| WS2812B (7 bóng) | DIN bóng 1 | GPIO8, qua điện trở 330Ω |
+| | VDD | cực + pin, qua MOSFET (xem dưới) |
+| | GND | GND |
+| Cắt nguồn LED | cực B của NPN | GPIO9, qua điện trở 4.7k |
 | Đo pin | VBAT → 100k → **GPIO1** → 100k → GND | ADC1 kênh 0 |
 | Nguồn | LDO 3.3V (ME6211 / RT9080 / HT7833) | chân **3V3** của board |
 | Nút | BOOT có sẵn trên DevKit | GPIO0 |
 
-Điện trở LED: đỏ 150Ω, xanh lá / xanh dương 68Ω.
-Chân chung LED: nối **3V3** nếu anode chung, **GND** nếu cathode chung. Đổi
-`RGB_LED_COMMON_ANODE` trong `config.h` cho khớp.
+### Mạch cắt nguồn LED
+
+Cần 1 MOSFET **kênh P** loại logic (AO3401, SI2301...) và 1 transistor **NPN** (S8050, 2N3904, MMBT3904...).
+
+| Từ | Đến |
+|---|---|
+| Cực + pin (sau công tắc) | S của MOSFET |
+| D của MOSFET | VDD của dải LED |
+| G của MOSFET | C của NPN; thêm 100k từ G lên S |
+| E của NPN | GND |
+| B của NPN | GPIO9 qua 4.7k; thêm 100k từ B xuống GND |
+
+Tụ 100µF đặt giữa VDD và GND của dải, phía sau MOSFET. GPIO9 mức cao = LED có nguồn.
+Không nối thẳng GPIO vào G của MOSFET: 3.3V không đủ để tắt hẳn khi pin 4.2V.
+Không cắt đường GND của LED: dòng vẫn rò qua dây dữ liệu.
 
 Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 
 ## Đèn
 
-**LED1 – trạng thái AI**
+**Vòng tròn (bóng 1–5) – trạng thái AI**
 
-| Trạng thái | Màu |
+| Trạng thái | Hiệu ứng |
 |---|---|
-| Khởi động / cài WiFi / kết nối | xanh dương nhấp nháy |
-| Chờ | xanh dương rất mờ |
-| Đang nghe | xanh lá |
-| Đang nói | tím |
-| Cập nhật / kích hoạt | cam nhấp nháy |
-| Lỗi | đỏ |
+| Khởi động / kết nối | điểm xanh dương chạy vòng |
+| Cài WiFi | xanh dương nhấp nháy |
+| Chờ | 1 bóng xanh dương rất mờ, tắt sau 30 giây |
+| Đang nghe | xanh lá, sáng hơn khi có tiếng nói |
+| Đang nói | tím, nhịp thở |
+| Kích hoạt | cam nhấp nháy |
+| Cập nhật | điểm cam chạy vòng |
+| Lỗi | đỏ nhấp nháy chậm |
 
-**LED2 – báo pin + điều khiển bằng giọng nói**
+**Đoạn nhỏ (bóng 6–7) – báo pin + điều khiển bằng giọng nói**
 
-- Mặc định báo pin: xanh lá > 50%, vàng 20–50%, đỏ nhấp nháy < 20%.
+- Mặc định báo pin: 2 bóng xanh lá > 50%, 1 bóng vàng 20–50%, 1 bóng đỏ nhấp nháy < 20%.
+- Chờ quá 30 giây thì tắt; pin < 20% vẫn chớp đỏ mỗi 5 giây.
 - Công cụ MCP cho AI:
-  - `self.light.set_color` – "bật đèn màu tím", "đèn xanh dương 30%"
+  - `self.light.set_color` – "bật đèn màu tím", "bật hết đèn màu trắng"
+  - `self.light.set_effect` – "đèn cầu vồng", "đèn nhịp thở", "đèn ngủ ánh nến"
   - `self.light.turn_off` – "tắt đèn"
   - `self.light.show_battery` – "cho đèn báo pin lại"
   - `self.battery.get_level` – "pin còn bao nhiêu?"
+
+Đèn bật cả dải tạm nhường vòng tròn cho trạng thái AI khi hội thoại.
+Khi cả 7 bóng tắt, nguồn LED bị cắt. Cả dải được giới hạn khoảng 150 mA.
 
 ## Biên dịch và nạp
 
