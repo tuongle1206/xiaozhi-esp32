@@ -17,7 +17,7 @@ Board tùy chỉnh cho Xiaozhi AI: **ESP32-S3 N16R8 + INMP441 + MAX98357A + 7 LE
 | | VDD | cực + pin, qua MOSFET (xem dưới) |
 | | GND | GND |
 | Cắt nguồn LED | cực B của NPN | GPIO9, qua điện trở 4.7k |
-| Đo pin | VBAT → 100k → **GPIO1** → 100k → GND | ADC1 kênh 0 |
+| Đo pin | VBAT → 100k → **GPIO10** → 100k → GND | ADC1 kênh 9 |
 | Nguồn | LDO 3.3V (ME6211 / RT9080 / HT7833) | chân **3V3** của board |
 | Nút | BOOT có sẵn trên DevKit | GPIO0 |
 

@@ -20,7 +20,7 @@ và `main/CMakeLists.txt`.
 ## Ràng buộc phần cứng
 
 - Không dùng GPIO35/36/37 (PSRAM octal).
-- Đang dùng: 0, 1 (ADC pin), 4, 5, 6 (mic), 8 (dữ liệu LED), 9 (cắt nguồn LED), 38, 40, 42 (loa).
+- Đang dùng: 0, 4, 5, 6 (mic), 8 (dữ liệu LED), 9 (cắt nguồn LED), 10 (ADC pin), 38, 40, 42 (loa).
 - Không sửa các board có sẵn khác; chỉ sửa trong thư mục board này.
 
 ## Build

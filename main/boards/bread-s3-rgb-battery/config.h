@@ -35,9 +35,9 @@
 #define LED_MAX_CURRENT_MA      150     // giới hạn dòng cả dải
 #define LED_IDLE_TIMEOUT_MS     30000   // chờ quá lâu thì tắt đèn
 
-// Đo pin: VBAT -> 100k -> GPIO1 -> 100k -> GND  (GPIO1 = ADC1 kênh 0)
+// Đo pin: VBAT -> 100k -> GPIO10 -> 100k -> GND  (GPIO10 = ADC1 kênh 9)
 #define BATTERY_ADC_UNIT        ADC_UNIT_1
-#define BATTERY_ADC_CHANNEL     ADC_CHANNEL_0
+#define BATTERY_ADC_CHANNEL     ADC_CHANNEL_9
 #define BATTERY_UPPER_RESISTOR  100000.0f
 #define BATTERY_LOWER_RESISTOR  100000.0f
 
