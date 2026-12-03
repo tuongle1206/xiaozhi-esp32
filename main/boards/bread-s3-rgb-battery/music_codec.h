@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <mutex>
 
@@ -97,12 +98,63 @@ private:
     }
 };
 
-// Loa/mic như NoAudioCodecSimplex, thêm việc đo âm thanh trước khi ra loa
+// Độ to của tiếng thu từ mic (0..1), đã trừ tiếng ồn nền, để đèn sáng theo giọng nói.
+// Task âm thanh ghi (Feed), timer của đèn đọc (Read).
+class MicLevel {
+public:
+    explicit MicLevel(int sample_rate) : sample_rate_(sample_rate) {}
+
+    void Feed(const int16_t* data, int samples) {
+        const int block_samples = sample_rate_ * kBlockMs / 1000;
+        float loudest = 0;
+        for (int start = 0; start < samples; start += block_samples) {
+            int count = std::min(block_samples, samples - start);
+            float sum = 0;
+            for (int i = start; i < start + count; i++) {
+                // Bỏ độ lệch một chiều của mic
+                dc_ += kDcAlpha * (data[i] - dc_);
+                sum += std::fabs(data[i] - dc_);
+            }
+            float loud = std::max(sum / count, kMinNoise);
+            if (loud < noise_) {
+                noise_ += 0.2f * (loud - noise_);
+            } else {
+                // Tăng chậm, để giọng nói không bị coi là tiếng ồn nền
+                noise_ = std::min(loud, noise_ * kNoiseRise);
+            }
+            float db = 20.0f * std::log10(loud / noise_);
+            loudest = std::max(loudest, std::clamp((db - kQuietDb) / (kLoudDb - kQuietDb), 0.0f, 1.0f));
+        }
+        level_ = loudest;
+        updated_at_ = NowMs();
+    }
+
+    // 0 nếu mic không còn thu
+    float Read() const { return NowMs() - updated_at_ < 200 ? level_.load() : 0.0f; }
+
+private:
+    static constexpr int kBlockMs = 20;
+    static constexpr float kDcAlpha = 0.01f;
+    static constexpr float kMinNoise = 40;      // phòng rất yên tĩnh
+    static constexpr float kNoiseRise = 1.005f; // khoảng 2 dB mỗi giây
+    static constexpr float kQuietDb = 8;        // chỉ to hơn nền chừng này thì coi như im lặng
+    static constexpr float kLoudDb = 30;        // to hơn nền chừng này thì sáng hết mức
+
+    const int sample_rate_;
+    float dc_ = 0;
+    float noise_ = 60;
+    std::atomic<float> level_{0};
+    std::atomic<uint32_t> updated_at_{0};
+
+    static uint32_t NowMs() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
+};
+
+// Loa/mic như NoAudioCodecSimplex, thêm việc đo âm thanh trước khi ra loa và sau khi thu từ mic
 class MusicCodec : public NoAudioCodecSimplex {
 public:
     template <typename... Args>
-    explicit MusicCodec(AudioLevels& levels, Args... args)
-        : NoAudioCodecSimplex(args...), levels_(levels) {}
+    explicit MusicCodec(AudioLevels& levels, MicLevel& mic, Args... args)
+        : NoAudioCodecSimplex(args...), levels_(levels), mic_(mic) {}
 
 protected:
     int Write(const int16_t* data, int samples) override {
@@ -110,8 +162,15 @@ protected:
         return NoAudioCodecSimplex::Write(data, samples);
     }
 
+    int Read(int16_t* dest, int samples) override {
+        samples = NoAudioCodecSimplex::Read(dest, samples);
+        if (samples > 0) mic_.Feed(dest, samples);
+        return samples;
+    }
+
 private:
     AudioLevels& levels_;
+    MicLevel& mic_;
 };
 
 #endif // _MUSIC_CODEC_H_

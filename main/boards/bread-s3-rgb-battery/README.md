@@ -48,7 +48,7 @@ Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 | Khởi động / kết nối | điểm xanh dương chạy vòng |
 | Cài WiFi | xanh dương nhấp nháy |
 | Chờ | 1 bóng xanh dương rất mờ, tắt sau 30 giây |
-| Đang nghe | xanh lá, sáng hơn khi có tiếng nói |
+| Đang nghe | sóng biển: xanh ngọc và xanh dương trôi quanh vòng, nói càng to càng sáng |
 | Đang phát tiếng (nhạc, giọng AI) | nháy theo âm thanh: sáng theo trống, đổi màu theo âm trung |
 | Đang nói nhưng loa im, hoặc đã tắt nháy theo nhạc | tím, nhịp thở |
 | Kích hoạt | cam nhấp nháy |

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <expected>
 #include <mutex>
 #include <string>
@@ -26,7 +27,8 @@
 // Khi mọi bóng đều tắt, nguồn của dải LED bị cắt qua LED_POWER_GPIO.
 class StripLight : public Led {
 public:
-    StripLight(AdcBatteryMonitor* battery, AudioLevels& levels) : battery_(battery), levels_(levels) {
+    StripLight(AdcBatteryMonitor* battery, AudioLevels& levels, MicLevel& mic)
+        : battery_(battery), levels_(levels), mic_(mic) {
         {
             Settings settings("strip_light");
             music_enabled_ = settings.GetBool("music", true);
@@ -69,6 +71,7 @@ public:
             if (state == kDeviceStateIdle || state_ == kDeviceStateIdle) mode_ = Mode::kBattery;
             state_ = state;
             state_since_ = NowMs();
+            voice_ = 0;
         }
     }
 
@@ -86,6 +89,7 @@ private:
 
     AdcBatteryMonitor* battery_;
     AudioLevels& levels_;
+    MicLevel& mic_;
     led_strip_handle_t strip_ = nullptr;
     esp_timer_handle_t timer_ = nullptr;
     std::mutex mutex_;
@@ -101,6 +105,7 @@ private:
 
     bool music_enabled_ = true;
     AudioLevels::Bands music_{};
+    float voice_ = 0;
 
     Frame sent_{};
     bool powered_ = false;
@@ -146,6 +151,26 @@ private:
         }
     }
 
+    static Rgb Mix(Rgb a, Rgb b, float k) {
+        auto mix = [k](uint8_t x, uint8_t y) { return static_cast<uint8_t>(x + (y - x) * k); };
+        return {mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
+    }
+
+    // Sóng biển: xanh ngọc và xanh dương trôi quanh vòng tròn, sáng theo giọng nói
+    void RenderWaves(Frame& f, int64_t t) {
+        static constexpr Rgb kTeal{0, 255, 140}, kBlue{0, 60, 255}, kFoam{160, 255, 255};
+        static constexpr int kTurnMs = 3000;
+        float level = mic_.Read();
+        // Sáng lên nhanh, dịu dần trong khoảng nửa giây
+        voice_ = level > voice_ ? voice_ + (level - voice_) * 0.6f : std::max(level, voice_ * 0.85f);
+        int percent = 13 + static_cast<int>(voice_ * 87);
+        for (int i = 0; i < LED_RING_COUNT; i++) {
+            float turn = static_cast<float>(t % kTurnMs) / kTurnMs - static_cast<float>(i) / LED_RING_COUNT;
+            Rgb c = Mix(kTeal, kBlue, 0.5f + 0.5f * std::sin(turn * 2.0f * 3.14159265f));
+            f[i] = Scale(Mix(c, kFoam, voice_ * voice_ * 0.6f), percent);
+        }
+    }
+
     void RenderRing(Frame& f, int64_t now) {
         int64_t t = now - state_since_;
         switch (state_) {
@@ -161,8 +186,7 @@ private:
                 break;
             case kDeviceStateListening:
             case kDeviceStateAudioTesting:
-                FillRing(f, {0, static_cast<uint8_t>(
-                                    Application::GetInstance().IsVoiceDetected() ? 130 : 35), 0});
+                RenderWaves(f, t);
                 break;
             case kDeviceStateSpeaking:
             case kDeviceStateNotifying:
