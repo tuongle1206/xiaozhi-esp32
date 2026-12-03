@@ -32,6 +32,7 @@
 #define LED_POWER_GPIO          GPIO_NUM_9
 #define LED_POWER_ACTIVE_HIGH   true
 
+#define LED_RING_BRIGHTNESS     30      // độ sáng đèn trạng thái trên vòng tròn (%), 100 = sáng gốc
 #define LED_MAX_CURRENT_MA      150     // giới hạn dòng cả dải
 #define LED_IDLE_TIMEOUT_MS     30000   // chờ quá lâu thì tắt đèn
 

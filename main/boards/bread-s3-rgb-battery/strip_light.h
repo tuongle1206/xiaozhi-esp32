@@ -229,6 +229,7 @@ private:
         int64_t now = NowMs();
         Frame frame{};
         RenderRing(frame, now);
+        for (auto& c : frame) c = Scale(c, LED_RING_BRIGHTNESS);
         if (mode_ == Mode::kBattery) {
             RenderBattery(frame, now);
         } else if (mode_ != Mode::kOff) {
