@@ -6,6 +6,8 @@
 #include "device_state.h"
 #include "mcp_server.h"
 #include "adc_battery_monitor.h"
+#include "music_codec.h"
+#include "settings.h"
 #include "config.h"
 
 #include <driver/gpio.h>
@@ -24,7 +26,11 @@
 // Khi mọi bóng đều tắt, nguồn của dải LED bị cắt qua LED_POWER_GPIO.
 class StripLight : public Led {
 public:
-    explicit StripLight(AdcBatteryMonitor* battery) : battery_(battery) {
+    StripLight(AdcBatteryMonitor* battery, AudioLevels& levels) : battery_(battery), levels_(levels) {
+        {
+            Settings settings("strip_light");
+            music_enabled_ = settings.GetBool("music", true);
+        }
         gpio_config_t power_cfg = {};
         power_cfg.pin_bit_mask = 1ULL << LED_POWER_GPIO;
         power_cfg.mode = GPIO_MODE_OUTPUT;
@@ -79,6 +85,7 @@ private:
     static constexpr int kTailCount = LED_STRIP_COUNT - LED_RING_COUNT;
 
     AdcBatteryMonitor* battery_;
+    AudioLevels& levels_;
     led_strip_handle_t strip_ = nullptr;
     esp_timer_handle_t timer_ = nullptr;
     std::mutex mutex_;
@@ -91,6 +98,9 @@ private:
     bool whole_strip_ = false;
     Rgb color_{255, 160, 60};
     int brightness_ = 100;
+
+    bool music_enabled_ = true;
+    AudioLevels::Bands music_{};
 
     Frame sent_{};
     bool powered_ = false;
@@ -204,6 +214,38 @@ private:
         }
     }
 
+    // Cập nhật mức âm thanh; true nếu đang phát tiếng và được phép nháy theo.
+    // Loa im quá 500 ms thì trả vòng tròn về hiệu ứng "đang nói".
+    bool UpdateMusic(int64_t now) {
+        bool speaking = state_ == kDeviceStateSpeaking || state_ == kDeviceStateNotifying;
+        AudioLevels::Bands recent, level;
+        if (!music_enabled_ || !speaking || !levels_.Read(now, 500, recent)) {
+            music_ = {};
+            return false;
+        }
+        levels_.Read(now, kFrameMs, level);
+        // Sáng lên ngay, tắt dần cho đỡ giật
+        music_.low = std::max(level.low, music_.low * 0.7f);
+        music_.mid = std::max(level.mid, music_.mid * 0.7f);
+        music_.high = std::max(level.high, music_.high * 0.6f);
+        return true;
+    }
+
+    // Vòng tròn: sáng theo trống (âm trầm), màu trôi dần và đổi theo âm trung.
+    void RenderMusicRing(Frame& f, int64_t now) {
+        float energy = std::max(music_.low, music_.mid * 0.6f);
+        int percent = 3 + static_cast<int>(energy * energy * 97);
+        int hue = now / 40 % 360 + static_cast<int>(music_.mid * 90);
+        for (int i = 0; i < LED_RING_COUNT; i++) f[i] = Scale(Hue(hue + i * 20), percent);
+    }
+
+    // 2 bóng nhỏ: nháy theo âm cao
+    void RenderMusicTail(Frame& f, int64_t now) {
+        int percent = static_cast<int>(music_.high * music_.high * 100);
+        Rgb c = Scale(Scale(Hue(now / 40 % 360 + 180), percent), LED_RING_BRIGHTNESS);
+        std::fill_n(f.begin() + LED_RING_COUNT, kTailCount, c);
+    }
+
     // Giữ tổng dòng của dải dưới LED_MAX_CURRENT_MA (mỗi màu 20 mA, mỗi chip 1 mA)
     static void LimitCurrent(Frame& f) {
         int sum = 0;
@@ -225,10 +267,20 @@ private:
             mode_ = Mode::kBattery;
         }
         Frame frame{};
-        RenderRing(frame, now);
+        bool music = UpdateMusic(now);
+        if (music) {
+            RenderMusicRing(frame, now);
+        } else {
+            RenderRing(frame, now);
+        }
         for (auto& c : frame) c = Scale(c, LED_RING_BRIGHTNESS);
         if (mode_ == Mode::kBattery) {
-            RenderBattery(frame, now);
+            // Pin yếu thì vẫn giữ cảnh báo
+            if (music && battery_->GetBatteryLevel() >= BATTERY_LEVEL_LOW) {
+                RenderMusicTail(frame, now);
+            } else {
+                RenderBattery(frame, now);
+            }
         } else if (mode_ != Mode::kOff) {
             RenderLight(frame, now);
         }
@@ -338,6 +390,24 @@ private:
                 std::lock_guard<std::mutex> lock(mutex_);
                 mode_ = Mode::kBattery;
                 battery_shown_at_ = NowMs();
+                return ReturnValue(true);
+            });
+
+        mcp.AddTool("self.light.set_music_mode",
+            "Enable or disable the lights flashing in time with the sound (music or voice) while the "
+            "device is playing audio. Enabled by default; the choice is remembered. Use when the user "
+            "asks the lights to dance/flash with music, or to stop doing so.",
+            PropertyList({Property("enabled", kPropertyTypeBoolean)}),
+            [this](const PropertyList& p) -> ToolResult {
+                bool enabled = p["enabled"].value<bool>();
+                {
+                    std::lock_guard<std::mutex> lock(mutex_);
+                    music_enabled_ = enabled;
+                    // Đèn bật cả dải sẽ che mất hiệu ứng
+                    if (enabled) mode_ = Mode::kBattery;
+                }
+                Settings settings("strip_light", true);
+                settings.SetBool("music", enabled);
                 return ReturnValue(true);
             });
 

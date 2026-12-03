@@ -1,5 +1,5 @@
 #include "wifi_board.h"
-#include "codecs/no_audio_codec.h"
+#include "music_codec.h"
 #include "application.h"
 #include "button.h"
 #include "config.h"
@@ -16,6 +16,7 @@
 class BreadS3RgbBatteryBoard : public WifiBoard {
 private:
     Button boot_button_;
+    AudioLevels audio_levels_{AUDIO_OUTPUT_SAMPLE_RATE};
     AdcBatteryMonitor* battery_monitor_ = nullptr;
     StripLight* strip_light_ = nullptr;
 
@@ -39,7 +40,7 @@ private:
     }
 
     void InitializeLeds() {
-        strip_light_ = new StripLight(battery_monitor_);   // đăng ký luôn công cụ MCP
+        strip_light_ = new StripLight(battery_monitor_, audio_levels_);   // đăng ký luôn công cụ MCP
     }
 
 public:
@@ -54,7 +55,7 @@ public:
     }
 
     virtual AudioCodec* GetAudioCodec() override {
-        static NoAudioCodecSimplex audio_codec(AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
+        static MusicCodec audio_codec(audio_levels_, AUDIO_INPUT_SAMPLE_RATE, AUDIO_OUTPUT_SAMPLE_RATE,
             AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK, AUDIO_I2S_SPK_GPIO_DOUT,
             AUDIO_I2S_MIC_GPIO_SCK, AUDIO_I2S_MIC_GPIO_WS, AUDIO_I2S_MIC_GPIO_DIN);
         return &audio_codec;
