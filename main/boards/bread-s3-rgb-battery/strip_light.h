@@ -9,7 +9,6 @@
 #include "config.h"
 
 #include <driver/gpio.h>
-#include <esp_random.h>
 #include <esp_timer.h>
 #include <led_strip.h>
 
@@ -60,6 +59,8 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         // Hàm này còn được gọi khi phát hiện tiếng nói; chỉ tính lại giờ khi đổi trạng thái thật
         if (state != state_) {
+            // Vào chế độ chờ hoặc thức dậy: bỏ lệnh đèn cũ, về mặc định
+            if (state == kDeviceStateIdle || state_ == kDeviceStateIdle) mode_ = Mode::kBattery;
             state_ = state;
             state_since_ = NowMs();
         }
@@ -72,7 +73,7 @@ private:
     };
     using Frame = std::array<Rgb, LED_STRIP_COUNT>;
 
-    enum class Mode { kBattery, kOff, kSolid, kBreathe, kRainbow, kCandle };
+    enum class Mode { kBattery, kOff, kSolid, kBreathe, kRainbow };
 
     static constexpr int kFrameMs = 40;
     static constexpr int kTailCount = LED_STRIP_COUNT - LED_RING_COUNT;
@@ -90,7 +91,6 @@ private:
     bool whole_strip_ = false;
     Rgb color_{255, 160, 60};
     int brightness_ = 100;
-    int candle_level_ = 80;
 
     Frame sent_{};
     bool powered_ = false;
@@ -189,12 +189,9 @@ private:
     }
 
     void RenderLight(Frame& f, int64_t now) {
-        if (mode_ == Mode::kCandle) {
-            int target = 45 + esp_random() % 56;
-            candle_level_ += (target - candle_level_) / 3;
-        }
-        // Vòng tròn chỉ làm đèn khi đang chờ; lúc khác nhường cho trạng thái AI
-        bool use_ring = whole_strip_ && state_ == kDeviceStateIdle;
+        // Bật cả dải: vòng tròn làm đèn khi chờ/nghe/nói; kết nối, cập nhật, lỗi vẫn báo trạng thái
+        bool use_ring = whole_strip_ && (state_ == kDeviceStateIdle || state_ == kDeviceStateListening ||
+                                         state_ == kDeviceStateSpeaking);
         for (int i = use_ring ? 0 : LED_RING_COUNT; i < LED_STRIP_COUNT; i++) {
             Rgb c = color_;
             int percent = brightness_;
@@ -202,10 +199,6 @@ private:
                 c = Hue(now / 20 + i * 360 / LED_STRIP_COUNT);
             } else if (mode_ == Mode::kBreathe) {
                 percent = percent * Wave(now, 4000, 5, 100) / 100;
-            } else if (mode_ == Mode::kCandle) {
-                c = {255, 100, 15};
-                percent = percent * std::clamp(candle_level_ + static_cast<int>(esp_random() % 11) - 5,
-                                               0, 100) / 100;
             }
             f[i] = Scale(c, percent);
         }
@@ -227,6 +220,10 @@ private:
     void OnTick() {
         std::lock_guard<std::mutex> lock(mutex_);
         int64_t now = NowMs();
+        // Lệnh đèn đến muộn, khi đã vào chế độ chờ: cũng về mặc định sau thời gian chờ
+        if (state_ == kDeviceStateIdle && now - state_since_ >= LED_IDLE_TIMEOUT_MS) {
+            mode_ = Mode::kBattery;
+        }
         Frame frame{};
         RenderRing(frame, now);
         for (auto& c : frame) c = Scale(c, LED_RING_BRIGHTNESS);
@@ -297,8 +294,7 @@ private:
             });
 
         mcp.AddTool("self.light.set_effect",
-            "Play a light effect. effect: \"rainbow\", \"breathe\" (slow fade using the last color set) "
-            "or \"candle\" (warm flicker, good as a night light). " + area_help,
+            "Play a light effect. effect: \"rainbow\" or \"breathe\" (slow fade using the last color set). " + area_help,
             PropertyList({
                 Property("effect", kPropertyTypeString),
                 Property("brightness", kPropertyTypeInteger, 60, 1, 100),
@@ -311,10 +307,8 @@ private:
                     mode = Mode::kRainbow;
                 } else if (effect == "breathe") {
                     mode = Mode::kBreathe;
-                } else if (effect == "candle") {
-                    mode = Mode::kCandle;
                 } else {
-                    return std::unexpected("effect must be rainbow, breathe or candle");
+                    return std::unexpected("effect must be rainbow or breathe");
                 }
                 bool whole;
                 if (!ParseArea(p["area"].value<std::string>(), whole)) {

@@ -58,14 +58,15 @@ Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 
 - Mặc định báo pin: 2 bóng xanh lá > 50%, 1 bóng vàng 20–50%, 1 bóng đỏ nhấp nháy < 20%.
 - Chờ quá 30 giây thì tắt; pin < 20% vẫn chớp đỏ mỗi 5 giây.
+- Lệnh bật/tắt đèn chỉ có hiệu lực trong lần trò chuyện đó. Khi vào chế độ chờ và khi thức dậy, đèn về mặc định (báo pin).
 - Công cụ MCP cho AI:
   - `self.light.set_color` – "bật đèn màu tím", "bật hết đèn màu trắng"
-  - `self.light.set_effect` – "đèn cầu vồng", "đèn nhịp thở", "đèn ngủ ánh nến"
+  - `self.light.set_effect` – "đèn cầu vồng", "đèn nhịp thở"
   - `self.light.turn_off` – "tắt đèn"
   - `self.light.show_battery` – "cho đèn báo pin lại"
   - `self.battery.get_level` – "pin còn bao nhiêu?"
 
-Đèn bật cả dải tạm nhường vòng tròn cho trạng thái AI khi hội thoại.
+Khi bật cả dải, vòng tròn làm đèn thay cho hiệu ứng nghe/nói.
 Khi cả 7 bóng tắt, nguồn LED bị cắt. Cả dải được giới hạn khoảng 150 mA.
 
 ## Biên dịch và nạp
