@@ -39,6 +39,8 @@ public:
         // Đặt mức trước khi bật chế độ output để LED không chớp lúc khởi động
         SetPower(false);
         ESP_ERROR_CHECK(gpio_config(&power_cfg));
+        // Thức dậy từ ngủ sâu: chân vẫn đang bị giữ mức, phải nhả ra mới điều khiển được
+        gpio_hold_dis(LED_POWER_GPIO);
 
         led_strip_config_t strip_cfg = {};
         strip_cfg.strip_gpio_num = LED_STRIP_GPIO;
@@ -73,6 +75,15 @@ public:
             state_since_ = NowMs();
             voice_ = 0;
         }
+    }
+
+    // Trước khi ngủ sâu: dừng hiệu ứng, cắt nguồn dải LED và giữ chân ở mức tắt suốt lúc ngủ
+    void Shutdown() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        esp_timer_stop(timer_);
+        SetPower(false);
+        powered_ = false;
+        gpio_hold_en(LED_POWER_GPIO);
     }
 
 private:

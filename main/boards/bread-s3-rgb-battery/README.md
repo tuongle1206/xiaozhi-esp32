@@ -72,6 +72,13 @@ Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 Khi bật cả dải, vòng tròn làm đèn thay cho hiệu ứng nghe/nói.
 Khi cả 7 bóng tắt, nguồn LED bị cắt. Cả dải được giới hạn khoảng 150 mA.
 
+## Ngủ sâu (tiết kiệm pin)
+
+- Chờ 10 phút (`DEEP_SLEEP_TIMEOUT_S` trong `config.h`) mà không trò chuyện, không phát tiếng thì máy ngủ sâu.
+- Khi ngủ: tắt WiFi, mic, wake word; dải LED bị cắt nguồn. Gọi "Hi Lily" sẽ **không** đánh thức được.
+- **Bấm BOOT** để đánh thức: máy khởi động lại, kết nối WiFi rồi về chế độ chờ (lần bấm này không vào chế độ cài WiFi).
+- Lúc ngủ, dòng còn lại chủ yếu do LDO, đèn nguồn trên DevKit và MAX98357A (VIN nối thẳng pin).
+
 ## Biên dịch và nạp
 
 Cần ESP-IDF v6.0.1 trở lên (khuyên dùng nhánh `release/v6.1`).
