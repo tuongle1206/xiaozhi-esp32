@@ -16,7 +16,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <expected>
 #include <mutex>
 #include <string>
@@ -162,24 +161,14 @@ private:
         }
     }
 
-    static Rgb Mix(Rgb a, Rgb b, float k) {
-        auto mix = [k](uint8_t x, uint8_t y) { return static_cast<uint8_t>(x + (y - x) * k); };
-        return {mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
-    }
-
-    // Sóng biển: xanh ngọc và xanh dương trôi quanh vòng tròn, sáng theo giọng nói
-    void RenderWaves(Frame& f, int64_t t) {
-        static constexpr Rgb kTeal{0, 255, 140}, kBlue{0, 60, 255}, kFoam{160, 255, 255};
-        static constexpr int kTurnMs = 3000;
+    // Đang nghe: cả vòng một màu xanh ngọc-dương cố định, sáng theo giọng nói
+    void RenderVoice(Frame& f) {
+        static constexpr Rgb kColor{0, 157, 197};
+        static constexpr int kMinPercent = 4;   // lúc im lặng: mờ gần tắt
         float level = mic_.Read();
         // Sáng lên nhanh, dịu dần trong khoảng nửa giây
         voice_ = level > voice_ ? voice_ + (level - voice_) * 0.6f : std::max(level, voice_ * 0.85f);
-        int percent = 13 + static_cast<int>(voice_ * 87);
-        for (int i = 0; i < LED_RING_COUNT; i++) {
-            float turn = static_cast<float>(t % kTurnMs) / kTurnMs - static_cast<float>(i) / LED_RING_COUNT;
-            Rgb c = Mix(kTeal, kBlue, 0.5f + 0.5f * std::sin(turn * 2.0f * 3.14159265f));
-            f[i] = Scale(Mix(c, kFoam, voice_ * voice_ * 0.6f), percent);
-        }
+        FillRing(f, Scale(kColor, kMinPercent + static_cast<int>(voice_ * (100 - kMinPercent))));
     }
 
     void RenderRing(Frame& f, int64_t now) {
@@ -197,7 +186,7 @@ private:
                 break;
             case kDeviceStateListening:
             case kDeviceStateAudioTesting:
-                RenderWaves(f, t);
+                RenderVoice(f);
                 break;
             case kDeviceStateSpeaking:
             case kDeviceStateNotifying:
