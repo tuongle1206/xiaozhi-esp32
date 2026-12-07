@@ -40,6 +40,7 @@ public:
         ESP_ERROR_CHECK(gpio_config(&power_cfg));
         // Thức dậy từ ngủ sâu: chân vẫn đang bị giữ mức, phải nhả ra mới điều khiển được
         gpio_hold_dis(LED_POWER_GPIO);
+        gpio_hold_dis(LED_STRIP_GPIO);
 
         led_strip_config_t strip_cfg = {};
         strip_cfg.strip_gpio_num = LED_STRIP_GPIO;
@@ -80,9 +81,18 @@ public:
     void Shutdown() {
         std::lock_guard<std::mutex> lock(mutex_);
         esp_timer_stop(timer_);
+        shutdown_ = true;
+        // Gửi màu đen trước khi cắt nguồn: nếu nguồn chưa cắt hẳn thì bóng cũng không sáng
+        if (powered_) led_strip_clear(strip_);
         SetPower(false);
         powered_ = false;
         gpio_hold_en(LED_POWER_GPIO);
+        // Kéo dây dữ liệu xuống thấp: tránh dải LED ăn nguồn ngược qua chân dữ liệu
+        led_strip_del(strip_);
+        strip_ = nullptr;
+        gpio_set_direction(LED_STRIP_GPIO, GPIO_MODE_OUTPUT);
+        gpio_set_level(LED_STRIP_GPIO, 0);
+        gpio_hold_en(LED_STRIP_GPIO);
     }
 
 private:
@@ -118,6 +128,7 @@ private:
 
     Frame sent_{};
     bool powered_ = false;
+    bool shutdown_ = false;
 
     static int64_t NowMs() { return esp_timer_get_time() / 1000; }
 
@@ -276,6 +287,8 @@ private:
 
     void OnTick() {
         std::lock_guard<std::mutex> lock(mutex_);
+        // Khung hình đã xếp hàng trước khi dừng timer
+        if (shutdown_) return;
         int64_t now = NowMs();
         // Lệnh đèn đến muộn, khi đã vào chế độ chờ: cũng về mặc định sau thời gian chờ
         if (state_ == kDeviceStateIdle && now - state_since_ >= LED_IDLE_TIMEOUT_MS) {
