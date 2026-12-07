@@ -58,7 +58,8 @@ Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 **Đoạn nhỏ (bóng 6–7) – báo pin + điều khiển bằng giọng nói**
 
 - Mặc định báo pin: 2 bóng xanh lá > 50%, 1 bóng vàng 20–50%, 1 bóng đỏ nhấp nháy < 20%.
-- Luôn báo pin (kể cả khi chờ và khi phát tiếng), chỉ tắt khi ngủ sâu.
+- Luôn báo pin (kể cả khi chờ), chỉ tắt khi ngủ sâu.
+- Đang phát tiếng: giữ màu báo pin, độ sáng nháy theo âm cao; pin < 20% thì vẫn chớp đỏ cảnh báo.
 - Lệnh bật/tắt đèn chỉ có hiệu lực trong lần trò chuyện đó. Khi vào chế độ chờ và khi thức dậy, đèn về mặc định (báo pin).
 - Công cụ MCP cho AI:
   - `self.light.set_color` – "bật đèn màu tím", "bật hết đèn màu trắng"

@@ -243,6 +243,7 @@ private:
         // Sáng lên ngay, tắt dần cho đỡ giật
         music_.low = std::max(level.low, music_.low * 0.7f);
         music_.mid = std::max(level.mid, music_.mid * 0.7f);
+        music_.high = std::max(level.high, music_.high * 0.6f);
         return true;
     }
 
@@ -252,6 +253,12 @@ private:
         int percent = 3 + static_cast<int>(energy * energy * 97);
         int hue = now / 40 % 360 + static_cast<int>(music_.mid * 90);
         for (int i = 0; i < LED_RING_COUNT; i++) f[i] = Scale(Hue(hue + i * 20), percent);
+    }
+
+    // 2 bóng pin: giữ màu báo pin, độ sáng nháy theo âm cao (từ 20% tới gấp đôi mức thường)
+    void PulseTail(Frame& f) {
+        int percent = 20 + static_cast<int>(music_.high * music_.high * 180);
+        for (int i = LED_RING_COUNT; i < LED_STRIP_COUNT; i++) f[i] = Scale(f[i], percent);
     }
 
     // Giữ tổng dòng của dải dưới LED_MAX_CURRENT_MA (mỗi màu 20 mA, mỗi chip 1 mA)
@@ -284,6 +291,8 @@ private:
         for (auto& c : frame) c = Scale(c, LED_RING_BRIGHTNESS);
         if (mode_ == Mode::kBattery) {
             RenderBattery(frame, now);
+            // Pin yếu thì giữ nguyên nhịp chớp cảnh báo
+            if (music && battery_->GetBatteryLevel() >= BATTERY_LEVEL_LOW) PulseTail(frame);
         } else if (mode_ != Mode::kOff) {
             RenderLight(frame, now);
         }
