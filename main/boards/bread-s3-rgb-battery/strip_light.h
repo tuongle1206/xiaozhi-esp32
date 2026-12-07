@@ -50,7 +50,7 @@ public:
         rmt_cfg.resolution_hz = 10 * 1000 * 1000;
         ESP_ERROR_CHECK(led_strip_new_rmt_device(&strip_cfg, &rmt_cfg, &strip_));
 
-        state_since_ = battery_shown_at_ = NowMs();
+        state_since_ = NowMs();
         RegisterTools();
 
         esp_timer_create_args_t args = {};
@@ -106,7 +106,6 @@ private:
 
     DeviceState state_ = kDeviceStateStarting;
     int64_t state_since_ = 0;
-    int64_t battery_shown_at_ = 0;
 
     Mode mode_ = Mode::kBattery;
     bool whole_strip_ = false;
@@ -181,9 +180,6 @@ private:
             case kDeviceStateWifiConfiguring:
                 if (Blink(t, 400)) FillRing(f, {0, 0, 90});
                 break;
-            case kDeviceStateIdle:
-                if (t < LED_IDLE_TIMEOUT_MS) f[0] = {0, 0, 10};
-                break;
             case kDeviceStateListening:
             case kDeviceStateAudioTesting:
                 RenderVoice(f);
@@ -206,19 +202,15 @@ private:
         }
     }
 
+    // Báo pin luôn sáng cho tới khi ngủ sâu
     void RenderBattery(Frame& f, int64_t now) {
         int level = battery_->GetBatteryLevel();
-        bool awake = state_ != kDeviceStateIdle || now - state_since_ < LED_IDLE_TIMEOUT_MS ||
-                     now - battery_shown_at_ < LED_IDLE_TIMEOUT_MS;
         if (level < BATTERY_LEVEL_LOW) {
-            // Đang ngủ: chỉ chớp 200 ms mỗi 5 giây
-            if (awake ? Blink(now, 500) : now % 5000 < 200) f[LED_RING_COUNT] = {100, 0, 0};
-        } else if (awake) {
-            if (level > BATTERY_LEVEL_GOOD) {
-                std::fill_n(f.begin() + LED_RING_COUNT, kTailCount, Rgb{0, 30, 0});
-            } else {
-                f[LED_RING_COUNT] = {40, 22, 0};
-            }
+            if (Blink(now, 500)) f[LED_RING_COUNT] = {100, 0, 0};
+        } else if (level > BATTERY_LEVEL_GOOD) {
+            std::fill_n(f.begin() + LED_RING_COUNT, kTailCount, Rgb{0, 30, 0});
+        } else {
+            f[LED_RING_COUNT] = {40, 22, 0};
         }
     }
 
@@ -251,7 +243,6 @@ private:
         // Sáng lên ngay, tắt dần cho đỡ giật
         music_.low = std::max(level.low, music_.low * 0.7f);
         music_.mid = std::max(level.mid, music_.mid * 0.7f);
-        music_.high = std::max(level.high, music_.high * 0.6f);
         return true;
     }
 
@@ -261,13 +252,6 @@ private:
         int percent = 3 + static_cast<int>(energy * energy * 97);
         int hue = now / 40 % 360 + static_cast<int>(music_.mid * 90);
         for (int i = 0; i < LED_RING_COUNT; i++) f[i] = Scale(Hue(hue + i * 20), percent);
-    }
-
-    // 2 bóng nhỏ: nháy theo âm cao
-    void RenderMusicTail(Frame& f, int64_t now) {
-        int percent = static_cast<int>(music_.high * music_.high * 100);
-        Rgb c = Scale(Scale(Hue(now / 40 % 360 + 180), percent), LED_RING_BRIGHTNESS);
-        std::fill_n(f.begin() + LED_RING_COUNT, kTailCount, c);
     }
 
     // Giữ tổng dòng của dải dưới LED_MAX_CURRENT_MA (mỗi màu 20 mA, mỗi chip 1 mA)
@@ -299,12 +283,7 @@ private:
         }
         for (auto& c : frame) c = Scale(c, LED_RING_BRIGHTNESS);
         if (mode_ == Mode::kBattery) {
-            // Pin yếu thì vẫn giữ cảnh báo
-            if (music && battery_->GetBatteryLevel() >= BATTERY_LEVEL_LOW) {
-                RenderMusicTail(frame, now);
-            } else {
-                RenderBattery(frame, now);
-            }
+            RenderBattery(frame, now);
         } else if (mode_ != Mode::kOff) {
             RenderLight(frame, now);
         }
@@ -413,7 +392,6 @@ private:
             [this](const PropertyList&) -> ToolResult {
                 std::lock_guard<std::mutex> lock(mutex_);
                 mode_ = Mode::kBattery;
-                battery_shown_at_ = NowMs();
                 return ReturnValue(true);
             });
 

@@ -34,7 +34,7 @@
 
 #define LED_RING_BRIGHTNESS     30      // độ sáng đèn trạng thái trên vòng tròn (%), 100 = sáng gốc
 #define LED_MAX_CURRENT_MA      150     // giới hạn dòng cả dải
-#define LED_IDLE_TIMEOUT_MS     30000   // chờ quá lâu thì tắt đèn
+#define LED_IDLE_TIMEOUT_MS     30000   // lệnh đèn đến muộn lúc chờ: quá lâu thì về báo pin
 
 // Chờ quá lâu thì ngủ sâu (deep sleep) để tiết kiệm pin; bấm BOOT để thức dậy
 #define DEEP_SLEEP_TIMEOUT_S    600

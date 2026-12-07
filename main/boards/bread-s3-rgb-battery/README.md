@@ -47,7 +47,7 @@ Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 |---|---|
 | Khởi động / kết nối | điểm xanh dương chạy vòng |
 | Cài WiFi | xanh dương nhấp nháy |
-| Chờ | 1 bóng xanh dương rất mờ, tắt sau 30 giây |
+| Chờ | tắt |
 | Đang nghe | sóng biển: xanh ngọc và xanh dương trôi quanh vòng, nói càng to càng sáng |
 | Đang phát tiếng (nhạc, giọng AI) | nháy theo âm thanh: sáng theo trống, đổi màu theo âm trung |
 | Đang nói nhưng loa im, hoặc đã tắt nháy theo nhạc | tím, nhịp thở |
@@ -58,8 +58,7 @@ Không dùng GPIO35/36/37 (PSRAM octal của bản N16R8).
 **Đoạn nhỏ (bóng 6–7) – báo pin + điều khiển bằng giọng nói**
 
 - Mặc định báo pin: 2 bóng xanh lá > 50%, 1 bóng vàng 20–50%, 1 bóng đỏ nhấp nháy < 20%.
-- Đang phát tiếng: nháy theo âm cao; pin < 20% thì vẫn báo pin.
-- Chờ quá 30 giây thì tắt; pin < 20% vẫn chớp đỏ mỗi 5 giây.
+- Luôn báo pin (kể cả khi chờ và khi phát tiếng), chỉ tắt khi ngủ sâu.
 - Lệnh bật/tắt đèn chỉ có hiệu lực trong lần trò chuyện đó. Khi vào chế độ chờ và khi thức dậy, đèn về mặc định (báo pin).
 - Công cụ MCP cho AI:
   - `self.light.set_color` – "bật đèn màu tím", "bật hết đèn màu trắng"
