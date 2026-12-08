@@ -25,7 +25,8 @@ private:
     AdcBatteryMonitor* battery_monitor_ = nullptr;
     StripLight* strip_light_ = nullptr;
     SleepTimer* sleep_timer_ = nullptr;
-    bool woke_by_button_ = false;
+    bool woke_by_button_ = false;      // bỏ qua lần bấm đánh thức khi đang Starting
+    bool listen_after_wake_ = false;   // khởi động xong thì vào nghe luôn
 
     void InitializeButtons() {
         // Bấm BOOT: lúc khởi động -> vào chế độ cài WiFi; bình thường -> bắt đầu/ngắt hội thoại
@@ -59,6 +60,7 @@ private:
     // Đồng hồ chỉ chạy khi Application chuyển sang chế độ tiết kiệm điện (LOW_POWER).
     void InitializeSleepTimer() {
         woke_by_button_ = esp_sleep_get_wakeup_causes() & (1UL << ESP_SLEEP_WAKEUP_EXT0);
+        listen_after_wake_ = woke_by_button_;
         if (woke_by_button_) {
             ESP_LOGI(TAG, "Woke up from deep sleep by BOOT button");
         }
@@ -90,6 +92,17 @@ public:
             sleep_timer_->SetEnabled(level == PowerSaveLevel::LOW_POWER);
         }
         WifiBoard::SetPowerSaveLevel(level);
+
+        // Lần đầu về LOW_POWER ở trạng thái Idle = kích hoạt xong (HandleActivationDoneEvent).
+        // Nếu máy thức dậy do bấm BOOT thì mở hội thoại luôn, như bấm BOOT thêm lần nữa.
+        if (listen_after_wake_ && level == PowerSaveLevel::LOW_POWER) {
+            auto& app = Application::GetInstance();
+            if (app.GetDeviceState() == kDeviceStateIdle) {
+                listen_after_wake_ = false;
+                ESP_LOGI(TAG, "Woke by BOOT, start listening");
+                app.ToggleChatState();
+            }
+        }
     }
 
     virtual Led* GetLed() override {
